@@ -12,7 +12,7 @@ import logger from '../utils/logger';
  * "/Lotus/StoreItems/" prefix (for API paths) or "/Lotus/" prefix (for DB paths).
  * This allows API paths and DB paths to be matched against each other.
  */
-const getUniqueNameKey = (uniqueName) => {
+export const getUniqueNameKey = (uniqueName) => {
   if (!uniqueName) return '';
   const storeItemsPrefix = '/Lotus/StoreItems/';
   const idx = uniqueName.indexOf(storeItemsPrefix);
@@ -43,7 +43,7 @@ const buildKeyMap = (cachedItems) => {
  * Match Baro API inventory items to cached all-items using name first.
  * Falls back to uniqueName suffix matching if name is not available.
  */
-const matchInventoryItems = (inventory, cachedItems) => {
+export const matchInventoryItems = (inventory, cachedItems) => {
   const keyMap = buildKeyMap(cachedItems);
   const nameMap = new Map(cachedItems.map(item => [item.name?.toLowerCase(), item]));
 
@@ -74,7 +74,11 @@ const matchInventoryItems = (inventory, cachedItems) => {
         type: 'Unknown',
         offeringDates: [],
         likes: [],
-        reviews: []
+        reviews: [],
+        // Not in our item list at all: Baro has almost certainly never brought
+        // it before, so it is new. (The backend now adds such items as soon as
+        // they arrive; this covers the gap until the app's item list refreshes.)
+        isNew: !PERMANENT_BARO_ITEMS.includes(invItem.item?.toLowerCase()),
       };
     }
 

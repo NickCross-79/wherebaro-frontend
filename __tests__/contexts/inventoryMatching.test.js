@@ -4,76 +4,8 @@
  * which is the core logic for matching API inventory to cached items.
  */
 
-// Re-implement the matching functions here for isolated testing
-// (they're defined inside InventoryContext.js as module-level functions)
-
-const getUniqueNameKey = (uniqueName) => {
-  if (!uniqueName) return '';
-  const storeItemsPrefix = '/Lotus/StoreItems/';
-  const idx = uniqueName.indexOf(storeItemsPrefix);
-  if (idx !== -1) return uniqueName.slice(idx + storeItemsPrefix.length);
-  const lotusPrefix = '/Lotus/';
-  const idx2 = uniqueName.indexOf(lotusPrefix);
-  if (idx2 !== -1) return uniqueName.slice(idx2 + lotusPrefix.length);
-  return uniqueName;
-};
-
-const buildKeyMap = (cachedItems) => {
-  const map = new Map();
-  for (const item of cachedItems) {
-    if (item.uniqueName) {
-      const key = getUniqueNameKey(item.uniqueName);
-      if (key) {
-        map.set(key.toLowerCase(), item);
-      }
-    }
-  }
-  return map;
-};
-
-const { PERMANENT_BARO_ITEMS } = require('../../constants/items');
-
-const matchInventoryItems = (inventory, cachedItems) => {
-  const keyMap = buildKeyMap(cachedItems);
-  const nameMap = new Map(cachedItems.map(item => [item.name?.toLowerCase(), item]));
-
-  const results = inventory.map(invItem => {
-    // Primary: match by name
-    let fullItem = invItem.item ? nameMap.get(invItem.item.toLowerCase()) : null;
-
-    if (!fullItem) {
-      // Fallback: match by uniqueName key
-      const invKey = getUniqueNameKey(invItem.uniqueName)?.toLowerCase();
-      fullItem = invKey ? keyMap.get(invKey) : null;
-    }
-
-    if (!fullItem) {
-      return {
-        _unmatched: true,
-        name: invItem.item,
-        image: '',
-        creditPrice: invItem.credits,
-        ducatPrice: invItem.ducats,
-        type: 'Unknown',
-        offeringDates: [],
-        likes: [],
-        reviews: [],
-      };
-    }
-
-    const merged = {
-      ...fullItem,
-      creditPrice: invItem.credits,
-      ducatPrice: invItem.ducats,
-    };
-    merged.isNew = Array.isArray(merged.offeringDates)
-      && merged.offeringDates.length === 1
-      && !PERMANENT_BARO_ITEMS.includes(merged.name?.toLowerCase());
-    return merged;
-  });
-
-  return results;
-};
+// The real functions, so these tests cover what the app actually runs.
+import { getUniqueNameKey, matchInventoryItems } from '../../contexts/InventoryContext';
 
 // --- Test Data ---
 
@@ -331,6 +263,27 @@ describe('matchInventoryItems', () => {
     ];
     // Ki'Teer Syandana has offeringDates: []
     const result = matchInventoryItems(inventory, cachedItems);
+    expect(result[0].isNew).toBe(false);
+  });
+
+  it('marks an item missing from the item list as new', () => {
+    // Baro brought something the app has never seen: it is new by definition.
+    const inventory = [
+      {
+        item: 'Liset Prop Baro Ki Teer Xenoflora Pedestal',
+        uniqueName: '/Lotus/StoreItems/Types/Items/ShipDecos/Tau/LisetPropBaroKiTeerXenofloraPedestal',
+        credits: 1000000,
+        ducats: 0,
+      },
+    ];
+    const result = matchInventoryItems(inventory, cachedItems);
+    expect(result[0]._unmatched).toBe(true);
+    expect(result[0].isNew).toBe(true);
+  });
+
+  it('never marks a permanent item as new, even when it is missing from the item list', () => {
+    const inventory = [{ item: 'Void Surplus', uniqueName: '/Lotus/StoreItems/VoidSurplus', credits: 0, ducats: 0 }];
+    const result = matchInventoryItems(inventory, []);
     expect(result[0].isNew).toBe(false);
   });
 
