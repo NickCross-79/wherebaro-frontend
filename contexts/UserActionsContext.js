@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { secureStorage } from '../utils/storage';
+import { largeStorage } from '../utils/storage';
 
 const STORAGE_KEY_LIKED    = 'user_liked_items';
 const STORAGE_KEY_REVIEWED = 'user_reviewed_items';
@@ -28,10 +28,10 @@ export function UserActionsProvider({ children }) {
     const load = async () => {
       try {
         const [likedRaw, reviewedRaw, ownedRaw, votedRaw] = await Promise.all([
-          secureStorage.getItem(STORAGE_KEY_LIKED),
-          secureStorage.getItem(STORAGE_KEY_REVIEWED),
-          secureStorage.getItem(STORAGE_KEY_OWNED),
-          secureStorage.getItem(STORAGE_KEY_VOTED),
+          largeStorage.getItem(STORAGE_KEY_LIKED),
+          largeStorage.getItem(STORAGE_KEY_REVIEWED),
+          largeStorage.getItem(STORAGE_KEY_OWNED),
+          largeStorage.getItem(STORAGE_KEY_VOTED),
         ]);
         if (likedRaw)    setLikedIds(new Set(JSON.parse(likedRaw)));
         if (reviewedRaw) setReviewedIds(new Set(JSON.parse(reviewedRaw)));
@@ -47,7 +47,7 @@ export function UserActionsProvider({ children }) {
     setLikedIds(prev => {
       const next = new Set(prev);
       if (liked) next.add(id); else next.delete(id);
-      secureStorage.setItem(STORAGE_KEY_LIKED, JSON.stringify([...next])).catch(() => {});
+      largeStorage.setItem(STORAGE_KEY_LIKED, JSON.stringify([...next])).catch(() => {});
       return next;
     });
   }, []);
@@ -57,7 +57,7 @@ export function UserActionsProvider({ children }) {
     setReviewedIds(prev => {
       const next = new Set(prev);
       if (reviewed) next.add(id); else next.delete(id);
-      secureStorage.setItem(STORAGE_KEY_REVIEWED, JSON.stringify([...next])).catch(() => {});
+      largeStorage.setItem(STORAGE_KEY_REVIEWED, JSON.stringify([...next])).catch(() => {});
       return next;
     });
   }, []);
@@ -67,7 +67,7 @@ export function UserActionsProvider({ children }) {
     setOwnedIds(prev => {
       const next = new Set(prev);
       if (owned) next.add(id); else next.delete(id);
-      secureStorage.setItem(STORAGE_KEY_OWNED, JSON.stringify([...next])).catch(() => {});
+      largeStorage.setItem(STORAGE_KEY_OWNED, JSON.stringify([...next])).catch(() => {});
       return next;
     });
   }, []);
@@ -87,7 +87,7 @@ export function UserActionsProvider({ children }) {
       } else {
         delete next[id];
       }
-      secureStorage.setItem(STORAGE_KEY_VOTED, JSON.stringify(next)).catch(() => {});
+      largeStorage.setItem(STORAGE_KEY_VOTED, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }, []);

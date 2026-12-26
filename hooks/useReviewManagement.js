@@ -4,6 +4,7 @@ import { fetchReviews, postReview, updateReview, deleteReview } from '../service
 import { getCurrentUsername } from '../utils/userStorage';
 import { REVIEW_COOLDOWN_MS } from '../constants/items';
 import { isOwnEntry } from '../utils/ownership';
+import { decodeHtmlEntities } from '../utils/htmlDecode';
 
 export const useReviewManagement = (itemId, syncReviewCount) => {
   const [reviews, setReviews] = useState([]);
@@ -110,7 +111,7 @@ export const useReviewManagement = (itemId, syncReviewCount) => {
   const startEditingReview = (review, index) => {
     const key = getReviewKey(review, index);
     setEditingReviewKey(key);
-    setEditingReviewText(review?.content || '');
+    setEditingReviewText(decodeHtmlEntities(review?.content) || '');
   };
 
   const cancelEditingReview = () => {
@@ -173,10 +174,6 @@ export const useReviewManagement = (itemId, syncReviewCount) => {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            // Guard against double-fire
-            if (deletingRef.current) return;
-            deletingRef.current = true;
-
             const reviewId = getReviewId(review);
 
             if (!reviewId) {
@@ -188,6 +185,10 @@ export const useReviewManagement = (itemId, syncReviewCount) => {
               Alert.alert('Error', 'User not authenticated.');
               return;
             }
+
+            // Guard against double-fire
+            if (deletingRef.current) return;
+            deletingRef.current = true;
 
             try {
               await deleteReview(reviewId, currentUid);

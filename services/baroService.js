@@ -4,11 +4,12 @@
  * with fallback to our backend's current document,
  * and optional simulation mode for testing arrivals.
  */
-import { buildUrl } from './apiConfig';
+import { buildUrl, fetchWithTimeout } from './apiConfig';
 import logger from '../utils/logger';
 
 const BARO_API_URL = 'https://api.warframestat.us/pc/voidTraders/?language=en';
 const GET_CURRENT_URL = buildUrl('getCurrent');
+const BARO_API_TIMEOUT_MS = 15 * 1000; // then fall back to our backend
 
 // ─── SIMULATION MODE ───────────────────────────────────────────────
 // SIMULATE_BARO_ARRIVAL: First fetch returns mock "absent" data from
@@ -104,7 +105,7 @@ export const fetchBaroData = async () => {
   }
 
   logger.debug('BaroService', `Fetching: ${fetchUrl}`);
-  const response = await fetch(fetchUrl);
+  const response = await fetchWithTimeout(fetchUrl, {}, BARO_API_TIMEOUT_MS);
   if (!response.ok) {
     throw new Error(`Failed to fetch Baro data: ${response.status}`);
   }
@@ -156,7 +157,7 @@ export const fetchBaroDataWithFallback = async () => {
  */
 const fetchFromBackend = async (originalError) => {
   try {
-    const response = await fetch(GET_CURRENT_URL);
+    const response = await fetchWithTimeout(GET_CURRENT_URL);
     if (!response.ok) {
       throw new Error(`Backend getCurrent failed: ${response.status}`);
     }

@@ -68,6 +68,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 80,
   },
+  retryButton: {
+    marginTop: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+  },
+  retryText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.accent,
+  },
   emptyText: {
     fontSize: 18,
     fontWeight: '700',

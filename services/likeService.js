@@ -30,13 +30,14 @@ export const invalidateLikesCache = (itemId) => {
  */
 export const fetchLikes = async (itemId, uid) => {
   const cached = likesCache.get(itemId);
-  if (cached && Date.now() - cached.timestamp < LIKES_CACHE_TTL) {
+  // Only for the same uid: which entry is ours is part of the answer
+  if (cached && cached.uid === uid && Date.now() - cached.timestamp < LIKES_CACHE_TTL) {
     return cached.data;
   }
   // POST so this device's uid travels in the body, not the (logged) URL. The
   // backend uses it only to mark which entries are ours (isOwn).
   const data = await apiPost(ENDPOINTS.GET_LIKES, { item_id: itemId, uid });
-  likesCache.set(itemId, { data, timestamp: Date.now() });
+  likesCache.set(itemId, { data, uid, timestamp: Date.now() });
   return data;
 };
 
@@ -48,7 +49,12 @@ export const fetchLikes = async (itemId, uid) => {
  */
 export const likeItem = async (itemId, uid) => {
   invalidateLikesCache(itemId);
-  return apiPost(ENDPOINTS.LIKE_ITEM, { item_oid: itemId, uid });
+  try {
+    return await apiPost(ENDPOINTS.LIKE_ITEM, { item_oid: itemId, uid });
+  } finally {
+    // A list fetched meanwhile would still have the old state
+    invalidateLikesCache(itemId);
+  }
 };
 
 /**
@@ -59,5 +65,10 @@ export const likeItem = async (itemId, uid) => {
  */
 export const unlikeItem = async (itemId, uid) => {
   invalidateLikesCache(itemId);
-  return apiPost(ENDPOINTS.UNLIKE_ITEM, { item_oid: itemId, uid });
+  try {
+    return await apiPost(ENDPOINTS.UNLIKE_ITEM, { item_oid: itemId, uid });
+  } finally {
+    // A list fetched meanwhile would still have the old state
+    invalidateLikesCache(itemId);
+  }
 };

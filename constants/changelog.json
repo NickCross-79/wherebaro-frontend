@@ -10,7 +10,12 @@
       "Fixed notification for Baro leaving not being sent",
       "Fixed Buy or Skip votes carrying over from previous visits",
       "Baro's inventory and the item list now load much faster",
-      "Improved security for reviews and notifications"
+      "Improved security for reviews and notifications",
+      "Fixed the app getting stuck on the loading screen",
+      "Fixed All Items showing an error instead of your saved list",
+      "Fixed edited reviews and likes briefly showing old information",
+      "Fixed wishlist counts being off and changes not saving on a bad connection",
+      "Fixed long lists of owned items not saving"
     ]
   },
   {

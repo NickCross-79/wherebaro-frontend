@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -70,18 +70,18 @@ export default function AllItemsScreen({ navigation }) {
           <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.loadingText}>Loading Baro's archive...</Text>
         </View>
-      ) : error ? (
-        <FlatList
-          data={[]}
-          renderItem={null}
-          contentContainerStyle={[styles.scrollContent, { paddingTop: searchBarHeight }]}
-          ListEmptyComponent={() => (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>Error loading items</Text>
-              <Text style={styles.emptySubtext}>{error}</Text>
-            </View>
+      ) : error && items.length === 0 ? ( // with a saved list, keep showing that instead
+        <View style={styles.loadingContainer}>
+          <Text style={styles.emptyText}>Error loading items</Text>
+          <Text style={styles.emptySubtext}>{error}</Text>
+          {refreshing ? (
+            <ActivityIndicator style={styles.retryButton} color={colors.accent} />
+          ) : (
+            <TouchableOpacity style={styles.retryButton} onPress={onRefresh} accessibilityRole="button">
+              <Text style={styles.retryText}>Try again</Text>
+            </TouchableOpacity>
           )}
-        />
+        </View>
       ) : (
         <FlatList
           ref={listRef}

@@ -102,7 +102,21 @@ describe('apiConfig', () => {
       await apiFetch('https://url.com', { headers: { 'X-Test': '1' } });
       expect(global.fetch).toHaveBeenCalledWith('https://url.com', {
         headers: { 'X-Test': '1' },
+        signal: expect.anything(),
       });
+    });
+
+    it('gives up on a request that never finishes', async () => {
+      jest.useFakeTimers();
+      const { apiFetch } = require('../../services/apiConfig');
+      global.fetch.mockImplementation((_url, { signal }) =>
+        new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted'))))
+      );
+
+      const result = expect(apiFetch('https://url.com')).rejects.toThrow('took too long');
+      jest.advanceTimersByTime(60 * 1000);
+      await result;
+      jest.useRealTimers();
     });
   });
 
@@ -120,6 +134,7 @@ describe('apiConfig', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'test' }),
+        signal: expect.anything(),
       });
       expect(result).toEqual({ success: true });
     });

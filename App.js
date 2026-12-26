@@ -25,7 +25,6 @@ const APP_VERSION = CHANGELOG[0]?.version ?? '1.2.0';
 
 export default function App() {
   const [dbInitialized, setDbInitialized] = useState(false);
-  const [uid, setUid] = useState(null);
   const [isItemDetailActive, setIsItemDetailActive] = useState(false);
   const [forceUpdate, setForceUpdate] = useState(false);
   const navigationRef = useNavigationContainerRef();
@@ -54,17 +53,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Nothing here may hold up the app on the network: only local storage has to
+    // be ready before the first screen. If this version turns out to be too old,
+    // the update screen replaces the app when the answer arrives.
+    fetchMinVersion().then((minVersion) => {
+      if (isVersionOutdated(APP_VERSION, minVersion)) setForceUpdate(true);
+    });
+
     const initializeApp = async () => {
       try {
-        const minVersion = await fetchMinVersion();
-        if (isVersionOutdated(APP_VERSION, minVersion)) {
-          setForceUpdate(true);
-          return;
-        }
         await initializeDatabase();
         const deviceUID = await storageHelpers.getOrCreateUID();
-        setUid(deviceUID);
         logger.log('Device UID:', deviceUID.substring(0, 12) + '...');
+      } catch (error) {
+        logger.error('Error initializing app:', error);
+      }
+      setDbInitialized(true);
+
+      try {
         // Re-register with the preferences the user actually chose. Calling this
         // with no arguments defaults to every alert type, which silently
         // re-subscribed anyone who had opted out whenever the push token changed
@@ -75,10 +81,8 @@ export default function App() {
         if (arrivalAlerts || departureAlerts) {
           await registerForPushNotifications(arrivalAlerts, departureAlerts);
         }
-        setDbInitialized(true);
       } catch (error) {
-        logger.error('Error initializing app:', error);
-        setDbInitialized(true);
+        logger.error('Error registering for notifications:', error);
       }
     };
     initializeApp();

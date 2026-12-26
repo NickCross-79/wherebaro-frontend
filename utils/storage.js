@@ -34,6 +34,53 @@ class SecureStorage {
 // SecureStore instance for app state and settings
 export const secureStorage = new SecureStorage();
 
+// SecureStore may refuse values over about 2 KB
+const SECURE_STORE_MAX_LENGTH = 2000;
+
+/**
+ * For values that can outgrow SecureStore, such as the list of owned items.
+ * Kept in SQLite. Values saved to SecureStore by earlier versions are still
+ * read, and small ones still copied there, because it survives a reinstall on
+ * iPhone and SQLite doesn't.
+ */
+export const largeStorage = {
+  getItem: async (key) => {
+    try {
+      await ensureDb();
+      const row = await db.getFirstAsync(`SELECT value FROM kv WHERE key = ?`, [key]);
+      if (row) return row.value;
+    } catch (error) {
+      console.error('largeStorage getItem error:', error);
+    }
+    return secureStorage.getItem(key);
+  },
+
+  setItem: async (key, value) => {
+    const text = String(value);
+    await withDbQueue(async () => {
+      try {
+        await ensureDb();
+        await db.runAsync(`INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)`, [key, text]);
+      } catch (error) {
+        console.error('largeStorage setItem error:', error);
+      }
+    });
+    if (text.length <= SECURE_STORE_MAX_LENGTH) await secureStorage.setItem(key, text);
+  },
+
+  deleteItem: async (key) => {
+    await withDbQueue(async () => {
+      try {
+        await ensureDb();
+        await db.runAsync(`DELETE FROM kv WHERE key = ?`, [key]);
+      } catch (error) {
+        console.error('largeStorage deleteItem error:', error);
+      }
+    });
+    await secureStorage.deleteItem(key);
+  },
+};
+
 // SQLite database instance
 let db = null;
 let dbQueue = Promise.resolve();
@@ -66,6 +113,8 @@ const createTables = async () => {
   if (!db) return;
 
   try {
+    await db.execAsync(`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+
     // Single items table with wishlist flag
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS items (
@@ -199,11 +248,11 @@ export const storageHelpers = {
 
   // Baro response cache (lightweight)
   setBaroResponse: async (response) => {
-    await secureStorage.setItem('baroResponse', JSON.stringify({ ...response, cachedAt: Date.now() }));
+    await largeStorage.setItem('baroResponse', JSON.stringify({ ...response, cachedAt: Date.now() }));
   },
 
   getBaroResponse: async () => {
-    const value = await secureStorage.getItem('baroResponse');
+    const value = await largeStorage.getItem('baroResponse');
     if (!value) return null;
     try {
       return JSON.parse(value);
@@ -214,12 +263,12 @@ export const storageHelpers = {
   },
 
   clearBaroResponse: async () => {
-    await secureStorage.deleteItem('baroResponse');
+    await largeStorage.deleteItem('baroResponse');
   },
 
   // Reported reviews
   getReportedReviews: async () => {
-    const value = await secureStorage.getItem('reportedReviews');
+    const value = await largeStorage.getItem('reportedReviews');
     if (!value) return [];
     try {
       return JSON.parse(value);
@@ -233,7 +282,7 @@ export const storageHelpers = {
     const reported = await storageHelpers.getReportedReviews();
     if (!reported.includes(reviewKey)) {
       reported.push(reviewKey);
-      await secureStorage.setItem('reportedReviews', JSON.stringify(reported));
+      await largeStorage.setItem('reportedReviews', JSON.stringify(reported));
     }
   },
 };

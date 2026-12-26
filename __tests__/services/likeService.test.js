@@ -56,4 +56,26 @@ describe('likeService', () => {
       expect(result).toEqual({ success: true });
     });
   });
+
+  describe('cached likes', () => {
+    it('are not reused for another uid, or after a like', async () => {
+      const own = { likes: [{ isOwn: true }], count: 1 };
+      apiPost.mockResolvedValueOnce({ likes: [{ isOwn: false }], count: 1 });
+      await fetchLikes('item-9', null);
+      apiPost.mockResolvedValueOnce(own);
+      expect(await fetchLikes('item-9', 'me')).toEqual(own);
+
+      // A list fetched while the change was being saved still has the old state
+      let save;
+      apiPost.mockReturnValueOnce(new Promise((resolve) => { save = resolve; }));
+      const unliking = unlikeItem('item-9', 'me');
+      apiPost.mockResolvedValueOnce(own);
+      await fetchLikes('item-9', 'me');
+      save({});
+      await unliking;
+
+      apiPost.mockResolvedValueOnce({ likes: [], count: 0 });
+      expect((await fetchLikes('item-9', 'me')).count).toBe(0);
+    });
+  });
 });

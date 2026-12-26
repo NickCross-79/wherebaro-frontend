@@ -15,11 +15,13 @@ const ENDPOINTS = {
  * Add to an item's wishlist count (and optionally register push token)
  * @param {string} itemId - Item MongoDB _id
  * @param {string|null} pushToken - Expo push token (optional)
+ * @param {string} uid - This device's uid, so a repeated request counts once
  * @returns {Promise<Object>}
  */
-export const addWishlistPushToken = async (itemId, pushToken = null) => {
+export const addWishlistPushToken = async (itemId, pushToken, uid) => {
   return apiPost(ENDPOINTS.ADD_WISHLIST_PUSH_TOKEN, {
     item_oid: itemId,
+    uid,
     ...(pushToken && { pushToken }),
   });
 };
@@ -28,11 +30,13 @@ export const addWishlistPushToken = async (itemId, pushToken = null) => {
  * Remove from an item's wishlist count (and optionally unregister push token)
  * @param {string} itemId - Item MongoDB _id
  * @param {string|null} pushToken - Expo push token (optional)
+ * @param {string} uid - This device's uid, so a repeated request counts once
  * @returns {Promise<Object>}
  */
-export const removeWishlistPushToken = async (itemId, pushToken = null) => {
+export const removeWishlistPushToken = async (itemId, pushToken, uid) => {
   return apiPost(ENDPOINTS.REMOVE_WISHLIST_PUSH_TOKEN, {
     item_oid: itemId,
+    uid,
     ...(pushToken && { pushToken }),
   });
 };

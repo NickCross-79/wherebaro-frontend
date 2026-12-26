@@ -14,6 +14,12 @@ jest.mock('../../utils/storage', () => ({
     removeFromWishlist: jest.fn().mockResolvedValue(undefined),
   },
 }));
+jest.mock('../../services/wishlistSync', () => ({
+  getPendingWishlistChanges: jest.fn(async () => ({})),
+  rememberWishlistChange: jest.fn(async () => {}),
+  retryWishlistAlerts: jest.fn(async () => {}),
+  syncWishlistChange: jest.fn(async () => {}),
+}));
 jest.mock('../../hooks/useItemFieldSync', () => ({
   useItemLikesSync: jest.fn(() => jest.fn()),
   useItemReviewCountSync: jest.fn(() => jest.fn()),
@@ -47,6 +53,16 @@ describe('WishlistContext', () => {
       renderHook(() => useWishlist());
     }).toThrow('useWishlist must be used within a WishlistProvider');
     spy.mockRestore();
+  });
+
+  it('sends changes that never reached the backend again on launch', async () => {
+    const { getPendingWishlistChanges, syncWishlistChange } = require('../../services/wishlistSync');
+    getPendingWishlistChanges.mockResolvedValueOnce({ 'id-9': { adding: false } });
+    renderHook(() => useWishlist(), { wrapper });
+    await act(async () => {
+      await flushPromises();
+    });
+    expect(syncWishlistChange).toHaveBeenCalledWith('id-9', false);
   });
 
   it('loads wishlist on mount', async () => {

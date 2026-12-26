@@ -8,7 +8,7 @@ jest.mock('../../services/apiConfig', () => ({
   apiPost: jest.fn(),
 }));
 
-import { fetchReviews, postReview, updateReview, deleteReview } from '../../services/reviewService';
+import { fetchReviews, postReview, updateReview, deleteReview, reportReview } from '../../services/reviewService';
 import { apiFetch, apiPost } from '../../services/apiConfig';
 
 describe('reviewService', () => {
@@ -99,5 +99,22 @@ describe('reviewService', () => {
         { review_id: 'r1', uid: 'u1' }
       );
     });
+  });
+
+  it.each([
+    ['editing', () => updateReview({ review_id: 'r1', uid: 'me', content: 'New' })],
+    ['deleting', () => deleteReview('r1', 'me')],
+  ])('loads the list again after %s a review', async (_name, change) => {
+    apiPost.mockResolvedValue([{ content: 'Old' }]);
+    await fetchReviews('item-9', 'me');
+    await change();
+    apiPost.mockResolvedValue([{ content: 'New' }]);
+    expect(await fetchReviews('item-9', 'me')).toEqual([{ content: 'New' }]);
+  });
+
+  it('says who is reporting, so one person counts once', async () => {
+    apiPost.mockResolvedValue({});
+    await reportReview('r1', 'me');
+    expect(apiPost).toHaveBeenCalledWith(expect.any(String), { review_id: 'r1', uid: 'me' });
   });
 });

@@ -53,7 +53,7 @@ function ReviewCard({ review, index }) {
           <View>
             <View style={styles.reviewerNameRow}>
               <Text style={[styles.reviewerName, isOwnReview && styles.ownReviewerName]}>
-                {review.user}
+                {decodeHtmlEntities(review.user)}
               </Text>
               {isOwnReview && (
                 <View style={styles.youBadge}>

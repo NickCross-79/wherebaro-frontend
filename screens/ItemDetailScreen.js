@@ -44,7 +44,7 @@ export default function ItemDetailScreen({ route, navigation }) {
     setTabIndex(newIndex);
   }, []);
 
-  const { markLiked, markReviewed } = useUserActions();
+  const { hasLiked, markLiked, markReviewed } = useUserActions();
 
   // Load reported reviews on mount
   useEffect(() => {
@@ -68,7 +68,8 @@ export default function ItemDetailScreen({ route, navigation }) {
           onPress: async () => {
             await storageHelpers.addReportedReview(reviewKey);
             setReportedReviewKeys((prev) => [...prev, reviewKey]);
-            reportReview(reviewKey).catch((err) =>
+            const uid = await getCurrentUID();
+            reportReview(reviewKey, uid).catch((err) =>
               console.error('Failed to report review to server:', err)
             );
           },
@@ -201,7 +202,7 @@ export default function ItemDetailScreen({ route, navigation }) {
     isLiking,
     handleLike: handleLikeClick,
   } = useLike(
-    false,
+    hasLiked(item?.id || item?._id), // what this device remembers, until the backend confirms
     item?.likes?.length || 0,
     syncLikeCount
   );
@@ -301,17 +302,13 @@ export default function ItemDetailScreen({ route, navigation }) {
   useEffect(() => {
     const loadLikes = async () => {
       try {
-        if (!itemId) return;
+        if (!itemId || !CURRENT_UID) return;
         const likeData = await fetchLikes(itemId, CURRENT_UID);
         const likes = Array.isArray(likeData?.likes) ? likeData.likes : [];
         const count = Number.isFinite(likeData?.count) ? likeData.count : likes.length;
 
         setLikeCount(count);
         syncLikeCount(count);
-
-        if (!CURRENT_UID) {
-          return;
-        }
 
         const likedByUser = likes.some((like) => isOwnEntry(like, CURRENT_UID));
         setUserLiked(likedByUser);

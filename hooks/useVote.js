@@ -36,7 +36,7 @@ export const useVote = (itemId, uid, syncVoteArrays, initialBuy = [], initialSki
 
   // Confirm vote state from server (same pattern as loadLikes in ItemDetailScreen)
   useEffect(() => {
-    if (!itemId) return;
+    if (!itemId || !uid) return;
     let cancelled = false;
 
     const load = async () => {
@@ -44,7 +44,7 @@ export const useVote = (itemId, uid, syncVoteArrays, initialBuy = [], initialSki
         const data = await fetchVotes(itemId, uid);
         if (cancelled) return;
 
-        if (uid && Array.isArray(data.votes)) {
+        if (Array.isArray(data.votes)) {
           const mine = data.votes.find((v) => isOwnEntry(v, uid));
           const voteType = mine ? mine.voteType : null;
           setUserVote(voteType);

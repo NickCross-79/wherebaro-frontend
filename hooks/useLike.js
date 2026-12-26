@@ -82,6 +82,7 @@ export const useLike = (initialLiked, initialCount, syncLikeCount) => {
           ? Math.max(currentCount - 1, 0)
           : currentCount + 1;
         setUserLiked(revertedLiked);
+        setLikeCount(revertedCount);
         syncLikeCount(revertedCount);
       }
     } finally {

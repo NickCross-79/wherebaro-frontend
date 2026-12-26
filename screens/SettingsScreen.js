@@ -9,9 +9,9 @@ import * as Device from 'expo-device';
 import { Ionicons } from '@expo/vector-icons';
 import { getCurrentUsername, setCurrentUsername, getNotificationSettings, updateNotificationSettings } from '../utils/userStorage';
 import { storageHelpers } from '../utils/storage';
-import { registerForPushNotifications, unregisterPushToken, bulkSyncWishlistPushToken } from '../services/api';
+import { registerForPushNotifications, unregisterPushToken } from '../services/api';
+import { syncWishlistAlerts } from '../services/wishlistSync';
 import { getLocalPushToken, unregisterFromBackend, updateNotificationPreferences } from '../services/pushNotificationService';
-import { useWishlist } from '../contexts/WishlistContext';
 import { useNewVersion } from '../contexts/NewVersionContext';
 import styles from '../styles/screens/SettingsScreen.styles';
 import { colors } from '../constants/theme';
@@ -19,7 +19,6 @@ import { colors } from '../constants/theme';
 export default function SettingsScreen({ navigation }) {
   const scrollRef = useRef(null);
   useScrollToTop(scrollRef);
-  const { wishlistIds } = useWishlist();
   const { hasNewVersion, markVersionSeen, APP_VERSION, CHANGELOG } = useNewVersion();
   const [arrivalAlerts, setArrivalAlerts] = useState(true);
   const [departureAlerts, setDepartureAlerts] = useState(true);
@@ -167,21 +166,13 @@ export default function SettingsScreen({ navigation }) {
       // (that's only for Baro alerts)
       const token = await getLocalPushToken();
       // Bulk add push token to all existing wishlisted items
-      if (token && wishlistIds.length > 0) {
-        bulkSyncWishlistPushToken(wishlistIds, token, 'add').catch((err) =>
-          console.warn('Failed to bulk add wishlist push tokens:', err)
-        );
-      }
+      if (token) syncWishlistAlerts('add', token);
     } else {
       setWishlistAlerts(false);
       await updateNotificationSettings({ wishlistAlerts: false });
       // Bulk remove push token from all wishlisted items
       const pushToken = await storageHelpers.get('expoPushToken');
-      if (pushToken && wishlistIds.length > 0) {
-        bulkSyncWishlistPushToken(wishlistIds, pushToken, 'remove').catch((err) =>
-          console.warn('Failed to bulk remove wishlist push tokens:', err)
-        );
-      }
+      if (pushToken) syncWishlistAlerts('remove', pushToken);
       // Only unregister token if baro alerts are also off
       if (!arrivalAlerts && !departureAlerts) {
         unregisterPushToken().catch(() => {});
@@ -260,7 +251,7 @@ export default function SettingsScreen({ navigation }) {
           <Pressable style={styles.modalBox} onPress={() => {}}>
             <Text style={styles.modalTitle}>Your Device ID</Text>
             <Text style={styles.modalBody}>
-              {'A randomly-generated identifier assigned to your device. It is used to save your votes, likes, and reviews anonymously across sessions — no account required.\n\nThis is your unique device ID:'}
+              {'A randomly-generated identifier assigned to your device. It is used to save your votes, likes, reviews, and wishlist anonymously across sessions — no account required.\n\nThis is your unique device ID:'}
             </Text>
             <Text style={styles.modalDeviceId} numberOfLines={2} selectable>{deviceId}</Text>
             <View style={styles.modalButtonRow}>

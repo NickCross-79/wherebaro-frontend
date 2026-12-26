@@ -32,6 +32,12 @@ describe('useReviewManagement', () => {
     jest.restoreAllMocks();
   });
 
+  it('shows apostrophes, not HTML codes, when editing a review', () => {
+    const { result } = renderHook(() => useReviewManagement('item-1'));
+    act(() => result.current.startEditingReview({ id: 'r1', content: 'It&#x27;s 5 &amp;lt; 6' }, 0));
+    expect(result.current.editingReviewText).toBe("It's 5 &lt; 6");
+  });
+
   describe('getReviewKey', () => {
     it('uses $oid if available', () => {
       const { result } = renderHook(() => useReviewManagement('item-1'));

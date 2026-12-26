@@ -16,11 +16,16 @@ const reviewsCache = new Map();
 const REVIEWS_CACHE_TTL = 2 * 60 * 1000; // 2 minutes
 
 /**
- * Invalidate the reviews cache for a specific item.
- * Call after posting, updating, or deleting a review.
+ * Send a change to a review. Clears the cache afterwards too: a list fetched
+ * while the change was being saved would still have the old version.
  */
-export const invalidateReviewsCache = (itemId) => {
-  reviewsCache.delete(itemId);
+const changeReview = async (url, payload) => {
+  reviewsCache.clear();
+  try {
+    return await apiPost(url, payload);
+  } finally {
+    reviewsCache.clear();
+  }
 };
 
 /**
@@ -32,13 +37,13 @@ export const invalidateReviewsCache = (itemId) => {
  */
 export const fetchReviews = async (itemId, uid) => {
   const cached = reviewsCache.get(itemId);
-  if (cached && Date.now() - cached.timestamp < REVIEWS_CACHE_TTL) {
+  if (cached && cached.uid === uid && Date.now() - cached.timestamp < REVIEWS_CACHE_TTL) {
     return cached.data;
   }
   // POST so this device's uid travels in the body, not the (logged) URL. The
   // backend uses it only to mark which entries are ours (isOwn).
   const data = await apiPost(ENDPOINTS.GET_REVIEWS, { item_id: itemId, uid });
-  reviewsCache.set(itemId, { data, timestamp: Date.now() });
+  reviewsCache.set(itemId, { data, uid, timestamp: Date.now() });
   return data;
 };
 
@@ -54,10 +59,7 @@ export const postReview = async (reviewData) => {
     payload.item_oid = payload.item_id;
     delete payload.item_id;
   }
-  // Invalidate cache for this item
-  const cacheKey = reviewData.item_id || reviewData.item_oid;
-  if (cacheKey) invalidateReviewsCache(cacheKey);
-  return apiPost(ENDPOINTS.POST_REVIEW, payload);
+  return changeReview(ENDPOINTS.POST_REVIEW, payload);
 };
 
 /**
@@ -66,7 +68,7 @@ export const postReview = async (reviewData) => {
  * @returns {Promise<Object>} Updated review
  */
 export const updateReview = async (reviewData) => {
-  return apiPost(ENDPOINTS.UPDATE_REVIEW, reviewData);
+  return changeReview(ENDPOINTS.UPDATE_REVIEW, reviewData);
 };
 
 /**
@@ -76,14 +78,15 @@ export const updateReview = async (reviewData) => {
  * @returns {Promise<Object>} Deletion result
  */
 export const deleteReview = async (reviewId, uid) => {
-  return apiPost(ENDPOINTS.DELETE_REVIEW, { review_id: reviewId, uid });
+  return changeReview(ENDPOINTS.DELETE_REVIEW, { review_id: reviewId, uid });
 };
 
 /**
  * Report a review
  * @param {string} reviewId - Review ID
+ * @param {string} uid - User ID, so one person's reports count once
  * @returns {Promise<Object>} Report result
  */
-export const reportReview = async (reviewId) => {
-  return apiPost(ENDPOINTS.REPORT_REVIEW, { review_id: reviewId });
+export const reportReview = async (reviewId, uid) => {
+  return apiPost(ENDPOINTS.REPORT_REVIEW, { review_id: reviewId, uid });
 };

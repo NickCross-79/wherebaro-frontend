@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { AppState } from 'react-native';
 import { dbHelpers } from '../utils/storage';
 import { useItemLikesSync, useItemReviewCountSync, useItemWishlistCountSync, useItemVoteSync } from '../hooks/useItemFieldSync';
-import { storageHelpers } from '../utils/storage';
-import { addWishlistPushToken, removeWishlistPushToken } from '../services/api';
+import { getPendingWishlistChanges, rememberWishlistChange, retryWishlistAlerts, syncWishlistChange } from '../services/wishlistSync';
 import { WISHLIST_THROTTLE_MS } from '../constants/items';
 
 const WishlistContext = createContext();
@@ -55,21 +55,6 @@ export const WishlistProvider = ({ children }) => {
     };
   }, []);
 
-  const sendWishlistSync = async (itemId, isAdding) => {
-    try {
-      const wishlistAlertsEnabled = await storageHelpers.getBoolean('wishlistAlertsEnabled', true);
-      const pushToken = await storageHelpers.get('expoPushToken');
-      const tokenToSend = wishlistAlertsEnabled && pushToken ? pushToken : null;
-      if (isAdding) {
-        await addWishlistPushToken(itemId, tokenToSend);
-      } else {
-        await removeWishlistPushToken(itemId, tokenToSend);
-      }
-    } catch (error) {
-      console.warn('Failed to sync wishlist push token:', error);
-    }
-  };
-
   const flushWishlistSync = async (itemId) => {
     const throttle = syncThrottleRef.current[itemId];
     if (!throttle || throttle.inFlight) return;
@@ -81,7 +66,7 @@ export const WishlistProvider = ({ children }) => {
     throttle.inFlight = true;
 
     try {
-      await sendWishlistSync(itemId, action);
+      await syncWishlistChange(itemId, action);
     } finally {
       throttle.inFlight = false;
       // If another toggle happened while in-flight, schedule again
@@ -110,6 +95,7 @@ export const WishlistProvider = ({ children }) => {
     throttle.pendingAction = isAdding;
 
     if (throttle.inFlight) {
+      void rememberWishlistChange(itemId, isAdding);
       scheduleWishlistSync(itemId);
       return;
     }
@@ -118,7 +104,7 @@ export const WishlistProvider = ({ children }) => {
     if (!throttle.timerId) {
       throttle.pendingAction = null;
       throttle.inFlight = true;
-      sendWishlistSync(itemId, isAdding)
+      syncWishlistChange(itemId, isAdding)
         .finally(() => {
           throttle.inFlight = false;
           if (throttle.pendingAction !== null && throttle.pendingAction !== undefined) {
@@ -127,6 +113,26 @@ export const WishlistProvider = ({ children }) => {
         });
     }
   };
+
+  // Send again whatever didn't get through last time: on launch, and whenever
+  // the app comes back to the foreground.
+  useEffect(() => {
+    const retryPending = async () => {
+      const pending = await getPendingWishlistChanges();
+      for (const [itemId, { adding }] of Object.entries(pending)) {
+        const throttle = syncThrottleRef.current[itemId];
+        if (!throttle?.inFlight && !throttle?.timerId) enqueueWishlistSync(itemId, adding);
+      }
+      await retryWishlistAlerts();
+    };
+    const retry = () => retryPending().catch((error) => console.warn('Wishlist retry failed:', error));
+
+    retry();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') retry();
+    });
+    return () => subscription.remove();
+  }, []);
 
   const toggleWishlist = useCallback(async (item) => {
     const itemId = item?.id || item?._id;

@@ -31,6 +31,27 @@ export const buildUrl = (endpoint) => {
   return `${base}/${endpoint}`;
 };
 
+// Generous, because the full item list is large: this is to end requests that
+// would never finish, not to hurry slow ones.
+const REQUEST_TIMEOUT_MS = 60 * 1000;
+
+/**
+ * fetch() that gives up after a while. React Native's own can wait forever,
+ * which leaves whatever depends on it loading forever.
+ */
+export const fetchWithTimeout = async (url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('The server took too long to respond');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /**
  * Common fetch wrapper with error handling
  * @param {string} url - The URL to fetch
@@ -38,9 +59,11 @@ export const buildUrl = (endpoint) => {
  * @returns {Promise<any>} Response data
  */
 export const apiFetch = async (url, options = {}) => {
-  const response = await fetch(url, options);
+  const response = await fetchWithTimeout(url, options);
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+    const error = new Error(`API request failed: ${response.status} ${response.statusText}`);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 };
