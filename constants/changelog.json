@@ -2,11 +2,15 @@
   {
     "version": "1.2.2",
     "date": "December 2026",
-    "summary": "This update fixes item images and NEW ribbons",
+    "summary": "This update fixes images, notifications and loading times",
     "changes": [
       "Fixed items showing a blank grey image when Baro arrives",
       "Fixed returning items being marked as NEW",
-      "Fixed duplicate items and missing wishlist alerts"
+      "Fixed duplicate items and missing wishlist alerts",
+      "Fixed notification for Baro leaving not being sent",
+      "Fixed Buy or Skip votes carrying over from previous visits",
+      "Baro's inventory and the item list now load much faster",
+      "Improved security for reviews and notifications"
     ]
   },
   {
