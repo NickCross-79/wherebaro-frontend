@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.2.2",
+    "date": "December 2026",
+    "summary": "This update fixes item images and NEW ribbons",
+    "changes": [
+      "Fixed items showing a blank grey image when Baro arrives",
+      "Fixed returning items being marked as NEW",
+      "Fixed duplicate items and missing wishlist alerts"
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "July 2026",
     "summary": "This update includes several fixes to enhance your experience",
