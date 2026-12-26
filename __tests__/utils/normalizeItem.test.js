@@ -4,7 +4,6 @@ import { normalizeItem } from '../../utils/normalizeItem';
 jest.mock('../../constants/items', () => ({
   WARFRAME_IMAGE_BASE: 'https://wiki.warframe.com/images',
   WF_CDN_IMAGE_BASE: 'https://cdn.warframestat.us/img',
-  PLACEHOLDER_IMAGE: 'https://via.placeholder.com/150',
   PRIMED_DISAPPOINTMENT_IMAGE: 'https://i.imgur.com/ZYakUku.png',
 }));
 
@@ -39,9 +38,9 @@ describe('normalizeItem', () => {
     expect(result.uniqueName).toBe('/Lotus/StoreItems/Types/Mods/PrimedFlow');
   });
 
-  it('uses placeholder when wikiImageLink is null/undefined', () => {
+  it('leaves wikiImageLink empty when there is no wiki image, so the CDN image is used', () => {
     const result = normalizeItem({ ...baseItem, wikiImageLink: null });
-    expect(result.wikiImageLink).toBe('https://via.placeholder.com/150');
+    expect(result.wikiImageLink).toBe('');
   });
 
   it('preserves full URLs in wikiImageLink field', () => {

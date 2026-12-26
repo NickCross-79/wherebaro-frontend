@@ -24,28 +24,45 @@ export const getUniqueNameKey = (uniqueName) => {
 };
 
 /**
- * Build a Map of uniqueName key -> cached item for fast matching.
+ * Build a Map of key -> cached item for fast matching.
+ *
+ * If two items share a key, the one with the longer offering history wins. A
+ * duplicate stored by mistake has a single offering date, so letting it win
+ * would mark an item Baro has brought many times as NEW.
  */
-const buildKeyMap = (cachedItems) => {
+const buildItemMap = (cachedItems, getKey) => {
   const map = new Map();
   for (const item of cachedItems) {
-    if (item.uniqueName) {
-      const key = getUniqueNameKey(item.uniqueName);
-      if (key) {
-        map.set(key.toLowerCase(), item);
-      }
+    const key = getKey(item)?.toLowerCase();
+    if (!key) continue;
+    const current = map.get(key);
+    if (!current || (item.offeringDates?.length ?? 0) >= (current.offeringDates?.length ?? 0)) {
+      map.set(key, item);
     }
   }
   return map;
 };
 
 /**
+ * Whether two item lists would match Baro's inventory to the same cards. Likes,
+ * reviews and votes are ignored: those are synced into the inventory separately.
+ */
+export const hasSameItemData = (a, b) =>
+  a.length === b.length && a.every((item, i) => (
+    item.id === b[i].id
+    && item.name === b[i].name
+    && item.wikiImageLink === b[i].wikiImageLink
+    && item.cdnImageLink === b[i].cdnImageLink
+    && (item.offeringDates?.length ?? 0) === (b[i].offeringDates?.length ?? 0)
+  ));
+
+/**
  * Match Baro API inventory items to cached all-items using name first.
  * Falls back to uniqueName suffix matching if name is not available.
  */
 export const matchInventoryItems = (inventory, cachedItems) => {
-  const keyMap = buildKeyMap(cachedItems);
-  const nameMap = new Map(cachedItems.map(item => [item.name?.toLowerCase(), item]));
+  const keyMap = buildItemMap(cachedItems, item => getUniqueNameKey(item.uniqueName));
+  const nameMap = buildItemMap(cachedItems, item => item.name);
 
   let matchedByKey = 0, matchedByName = 0, unmatched = 0;
 
@@ -149,7 +166,7 @@ export const InventoryProvider = ({ children }) => {
   const unmatchedRetryRef = useRef(0);
   const unmatchedTimerRef = useRef(null);
   const pollTimerRef = useRef(null);
-  const prevAllItemsCountRef = useRef(0);
+  const prevAllItemsRef = useRef([]);
   const coldStartCheckedRef = useRef(false); // only fire the cold-start check once
   const { items: allItems, loading: allItemsLoading, refreshInBackground, onRefresh: refreshAllItems } = useAllItems();
 
@@ -267,12 +284,14 @@ export const InventoryProvider = ({ children }) => {
     fetchBaroInventory();
   }, [fetchBaroInventory]);
 
-  // Re-match inventory items when allItems count actually changes (not just reference)
+  // Re-match inventory items when the item data actually changes (not just the
+  // reference), so an image or offering date filled in later reaches the cards
   useEffect(() => {
     if (!allItemsLoading && allItems.length > 0 && rawInventoryRef.current && rawInventoryRef.current.length > 0) {
-      // Skip re-match if count is unchanged, UNLESS we're syncing (need to clear syncing state)
-      if (allItems.length === prevAllItemsCountRef.current && !syncing) return;
-      prevAllItemsCountRef.current = allItems.length;
+      // Skip re-match if nothing relevant changed, UNLESS we're syncing (need to clear syncing state)
+      const unchanged = hasSameItemData(allItems, prevAllItemsRef.current);
+      prevAllItemsRef.current = allItems;
+      if (unchanged && !syncing) return;
 
       logger.debug('Baro', `Re-match triggered: allItems=${allItems.length}, rawInventory=${rawInventoryRef.current.length}`);
       const matchedItems = matchInventoryItems(rawInventoryRef.current, allItems);

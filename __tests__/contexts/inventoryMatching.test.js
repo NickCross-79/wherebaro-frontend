@@ -5,7 +5,7 @@
  */
 
 // The real functions, so these tests cover what the app actually runs.
-import { getUniqueNameKey, matchInventoryItems } from '../../contexts/InventoryContext';
+import { getUniqueNameKey, hasSameItemData, matchInventoryItems } from '../../contexts/InventoryContext';
 
 // --- Test Data ---
 
@@ -307,5 +307,22 @@ describe('matchInventoryItems', () => {
     ];
     const result = matchInventoryItems(inventory, permanentItems);
     expect(result[0].isNew).toBe(false);
+  });
+});
+
+describe('hasSameItemData', () => {
+  const base = [{ id: '1', name: 'A', wikiImageLink: '', cdnImageLink: 'a.png', offeringDates: ['2026-12-25'], likes: 1 }];
+  const withChange = (change) => [{ ...base[0], ...change }];
+
+  it('is false when an image, name, offering date or the item count changes', () => {
+    expect(hasSameItemData(base, withChange({ wikiImageLink: 'w.png' }))).toBe(false);
+    expect(hasSameItemData(base, withChange({ cdnImageLink: 'b.png' }))).toBe(false);
+    expect(hasSameItemData(base, withChange({ name: 'B' }))).toBe(false);
+    expect(hasSameItemData(base, withChange({ offeringDates: ['2026-12-11', '2026-12-25'] }))).toBe(false);
+    expect(hasSameItemData(base, [])).toBe(false);
+  });
+
+  it('ignores likes, which are synced into the inventory separately', () => {
+    expect(hasSameItemData(base, withChange({ likes: 2 }))).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import styles from '../../styles/components/items/ItemCard.styles';
 import { colors } from '../../constants/theme';
 import { MARK_OWNED_EXCLUDED_ITEMS } from '../../constants/items';
 import { useUserActions } from '../../contexts/UserActionsContext';
+import { useItemImage } from '../../hooks/useItemImage';
 
 const formatCredits = n => {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
@@ -35,8 +36,7 @@ function ItemCard({ item, onPress, isNew, hideWishlistBadge = false, showAvailab
   const userLiked    = hasLiked(itemId);
   const userReviewed = hasReviewed(itemId);
   const owned        = isOwned(itemId);
-  const [useCdnFallback, setUseCdnFallback] = useState(false);
-  useEffect(() => setUseCdnFallback(false), [item?.wikiImageLink]);
+  const image        = useItemImage(item);
 
   // Check if this item is in Baro's current inventory
   const isInCurrentInventory = isBaroHere && inventoryItems.some(
@@ -255,12 +255,12 @@ function ItemCard({ item, onPress, isNew, hideWishlistBadge = false, showAvailab
         )}
       <View style={styles.cardContent}>
         <View style={styles.imageContainer}>
-          {item?.wikiImageLink && item.wikiImageLink !== 'temp:modImage' && !item.wikiImageLink.endsWith('/temp:modImage') ? (
+          {image.uri ? (
             <Image
-              source={{ uri: useCdnFallback ? item.cdnImageLink : item.wikiImageLink }}
+              source={{ uri: image.uri }}
               style={styles.itemImage}
               resizeMode="contain"
-              onError={() => { if (!useCdnFallback && item.cdnImageLink) setUseCdnFallback(true); }}
+              onError={image.onError}
             />
           ) : (
             <BaroIcon width={64} height={64} color={colors.accent} />
@@ -371,7 +371,8 @@ export default memo(ItemCard, (prevProps, nextProps) => {
     prevItem?._id === nextItem?._id &&
     prevItem?.name === nextItem?.name &&
     prevItem?.type === nextItem?.type &&
-    prevItem?.image === nextItem?.image &&
+    prevItem?.wikiImageLink === nextItem?.wikiImageLink &&
+    prevItem?.cdnImageLink === nextItem?.cdnImageLink &&
     prevItem?.creditPrice === nextItem?.creditPrice &&
     prevItem?.ducatPrice === nextItem?.ducatPrice &&
     (prevItem?.likes?.length || prevItem?.likes || 0) === (nextItem?.likes?.length || nextItem?.likes || 0) &&

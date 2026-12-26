@@ -254,8 +254,8 @@ export const dbHelpers = {
         const createdAt = existingItem?.createdAt || now;
 
         await db.runAsync(
-          `INSERT OR REPLACE INTO items (id, _id, name, type, wikiImageLink, cdnImageLink, creditPrice, ducatPrice, likes, reviews, offeringDates, link, inWishlist, createdAt, cachedAt, wishlistCount, buy, skip)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT OR REPLACE INTO items (id, _id, name, type, wikiImageLink, cdnImageLink, creditPrice, ducatPrice, likes, reviews, offeringDates, uniqueName, link, inWishlist, createdAt, cachedAt, wishlistCount, buy, skip)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             itemId,
             item._id || itemId,
@@ -268,6 +268,7 @@ export const dbHelpers = {
             JSON.stringify(item.likes || []),
             JSON.stringify(item.reviews || []),
             JSON.stringify(item.offeringDates || []),
+            item.uniqueName || null,
             item.link || null,
             1,
             createdAt,
@@ -347,7 +348,8 @@ export const dbHelpers = {
     }
   },
 
-  // Items cache operations (now uses single items table)
+  // Items cache operations (now uses single items table).
+  // `items` must be the backend's full list: rows missing from it are removed.
   cacheItems: async (items) => {
     return withDbQueue(async () => {
       try {
@@ -396,6 +398,18 @@ export const dbHelpers = {
                 JSON.stringify(item.skip || []),
               ]
             );
+          }
+
+          // Drop rows the backend no longer has. Otherwise a duplicate deleted
+          // there stays on the device forever, and Baro's inventory keeps
+          // matching it. Wishlisted rows are the user's, so they stay.
+          if (items.length > 0) {
+            const liveIds = new Set(items.map((item) => item.id || item._id));
+            for (const row of existingRows) {
+              if (!liveIds.has(row.id) && !row.inWishlist) {
+                await db.runAsync(`DELETE FROM items WHERE id = ? AND inWishlist = 0`, [row.id]);
+              }
+            }
           }
         });
       } catch (error) {

@@ -1,4 +1,4 @@
-import { WARFRAME_IMAGE_BASE, WF_CDN_IMAGE_BASE, PLACEHOLDER_IMAGE } from '../constants/items';
+import { WARFRAME_IMAGE_BASE, WF_CDN_IMAGE_BASE } from '../constants/items';
 
 /**
  * Sentinel value used on the backend to indicate a generated mod image is pending
@@ -15,7 +15,7 @@ const buildCdnImageUrl = (cdnImageLink) => {
 };
 
 const buildWikiImageUrl = (wikiImageLink) => {
-  if (!wikiImageLink) return PLACEHOLDER_IMAGE;
+  if (!wikiImageLink) return ''; // cards fall back to cdnImageLink, then the Baro icon
   // Sentinel for generated mod images — preserve as-is so downstream code can detect
   // and resolve it via getCurrent before displaying
   if (wikiImageLink === MOD_IMAGE_SENTINEL) return MOD_IMAGE_SENTINEL;
